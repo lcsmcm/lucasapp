@@ -2112,9 +2112,19 @@ $('#importFile').addEventListener('change', async e => {
     if(!Array.isArray(data.events)) throw new Error('formato');
     if(!confirm(`Restaurar backup com ${data.events.length} eventos e ${(data.tasks||[]).length} tarefas e ${(data.bills||[]).length} lançamentos? Os dados atuais serão substituídos.`)) return;
     state = normalize(data); rebuildCats(); applyTheme(state.theme);
-    save(); closeSheet(); render(); toast('Backup restaurado 💚');
+    save(); sessionStorage.setItem('lucasapp.restored', '1');
+    location.reload();  // recarrega para o iPhone refazer a tela depois do seletor de arquivos
   }catch(err){ toast('Arquivo de backup inválido'); }
 });
+
+/* iPhone: depois do teclado ou do seletor de arquivos, a barra de baixo pode ficar no meio da tela.
+   Um "empurrãozinho" na rolagem faz o iOS recalcular a posição. */
+const fixViewport = () => requestAnimationFrame(() => { window.scrollTo(window.scrollX, window.scrollY + 1); window.scrollTo(window.scrollX, window.scrollY - 1); });
+if(window.visualViewport) visualViewport.addEventListener('resize', fixViewport);
+document.addEventListener('focusout', () => setTimeout(fixViewport, 80));
+window.addEventListener('focus', () => setTimeout(fixViewport, 80));
+document.addEventListener('visibilitychange', () => { if(!document.hidden) setTimeout(fixViewport, 80); });
+if(sessionStorage.getItem('lucasapp.restored')){ sessionStorage.removeItem('lucasapp.restored'); setTimeout(() => toast('Backup restaurado 💚'), 300); }
 
 let toastTimer;
 function toast(msg){
