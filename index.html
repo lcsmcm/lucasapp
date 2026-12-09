@@ -1173,11 +1173,11 @@ function setTheme(patch){ state.theme = {...state.theme, ...patch}; save(); appl
 
 /* ---------- saúde: ciclo menstrual ---------- */
 const FLOWS = ['Nenhuma','Leve','Média','Intensa'];
-const SYMPTOMS = {colica:'Cólica', cabeca:'Dor de cabeça', inchaco:'Inchaço', seios:'Seios sensíveis', costas:'Dor nas costas',
-  cansaco:'Cansaço', espinhas:'Espinhas', enjoo:'Enjoo', doce:'Vontade de doce', insonia:'Insônia', corrimento:'Corrimento'};
-const MOODS = {feliz:'😊 Feliz', calma:'😌 Calma', carinhosa:'🥰 Carinhosa', energia:'⚡ Com energia', sensivel:'🥺 Sensível',
-  irritada:'😤 Irritada', triste:'😢 Triste', ansiosa:'😟 Ansiosa', cansada:'😴 Sem energia'};
-const EXTRAS = {exercicio:'🏃‍♀️ Exercício'};
+const SYMPTOMS = {cabeca:'Dor de cabeça', costas:'Dor nas costas', muscular:'Dor muscular', cansaco:'Cansaço', gripe:'Gripe / resfriado',
+  garganta:'Dor de garganta', estomago:'Dor de estômago', alergia:'Alergia', insonia:'Insônia'};
+const MOODS = {feliz:'😊 Feliz', calmo:'😌 Calmo', energia:'⚡ Com energia', focado:'🎯 Focado', estressado:'😤 Estressado',
+  ansioso:'😟 Ansioso', triste:'😢 Triste', cansado:'😴 Sem energia'};
+const EXTRAS = {exercicio:'🏃 Exercício', dormiu:'🛌 Dormi bem', remedio:'💊 Tomei remédio'};
 const liters = ml => (ml / 1000).toLocaleString('pt-BR', {maximumFractionDigits:2}) + ' L';
 const PILLS = {hora:'Tomei no horário', ontem:'Tomei a pílula de ontem', esqueci:'Esqueci'};
 /* registros antigos guardavam "pílula" junto com os outros; agora é "tomei no horário" */
@@ -1282,90 +1282,62 @@ function healthMarks(info){
   return m;
 }
 
+function healthChips(e){
+  const out = [];
+  (e.mood || []).forEach(k => MOODS[k] && out.push(MOODS[k]));
+  (e.sym || []).forEach(k => SYMPTOMS[k] && out.push(SYMPTOMS[k]));
+  (e.extra || []).forEach(k => EXTRAS[k] && out.push(EXTRAS[k]));
+  return out;
+}
 function renderHealth(){
-  const info = healthData(), t = info.t, H = state.health;
+  const t = todayStr(), H = state.health, today = H.days[t];
   let html = '';
-  if(!info.last){
-    html += `<div class="card cycle-hero"><div style="font-size:46px;line-height:1.2">🌸</div><h3>Seu ciclo</h3>
-      <p>Registre a sua última menstruação e o app passa a prever a próxima, o período fértil e a ovulação.</p>
-      <div class="hbtns"><button class="btn period" data-act="h-first">Registrar última menstruação</button></div></div>`;
-  } else {
-    const R = 52, C = 2 * Math.PI * R, frac = Math.min(1, info.day / info.cycleLen);
-    const col = info.inPeriod ? 'var(--period)' : info.late > 0 ? 'var(--danger)' : (info.phase === 'fertil' || info.phase === 'ovulacao') ? 'var(--fertile)' : 'var(--green)';
-    let h3, p;
-    if(info.inPeriod){ h3 = `Menstruação · dia ${info.day}`; p = `Deve terminar por volta de ${fmtShort(addDays(info.last.start, info.periodLen - 1))}`; }
-    else if(info.late > 0){ h3 = `Atrasada ${info.late} dia${info.late > 1 ? 's' : ''}`; p = `Era prevista para ${fmtShort(info.next)}`; }
-    else if(info.late === 0){ h3 = 'Menstruação prevista para hoje'; p = 'Toque em “Começou hoje” quando vier'; }
-    else { const n = -info.late; h3 = n === 1 ? 'Menstruação amanhã' : `Menstruação em ${n} dias`; p = `Previsão: ${fmtLong(info.next)}`; }
-    let f = '';
-    if(!info.inPeriod && info.late < 0){
-      if(t < info.fStart){ const n = dayDiff(t, info.fStart); f = `Período fértil ${n === 1 ? 'amanhã' : `em ${n} dias`} (${fmtShort(info.fStart)} a ${fmtShort(info.fEnd)})`; }
-      else if(t <= info.fEnd) f = t === info.ov ? 'Hoje é o dia provável da ovulação' : `No período fértil até ${fmtShort(info.fEnd)}`;
-    }
-    const today = H.days[t] || {};
-    const b1 = today.flow > 0
-      ? `<button class="btn ghost" data-act="h-log" data-date="${t}">🩸 Hoje: ${FLOWS[today.flow].toLowerCase()}</button>`
-      : `<button class="btn period" data-act="h-today">🩸 ${info.inPeriod ? 'Marcar hoje' : 'Começou hoje'}</button>`;
-    html += `<div class="card cycle-hero">
-      <div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="${R}" fill="none" stroke="var(--surface2)" stroke-width="10"/>
-        <circle cx="60" cy="60" r="${R}" fill="none" stroke="${col}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${(C*frac).toFixed(1)} ${C.toFixed(1)}"/></svg>
-        <div class="c"><small>Dia</small><b>${info.day}</b><small>do ciclo</small></div></div>
-      <h3>${h3}</h3><p>${p}</p>${f ? `<p>${f}</p>` : ''}
-      <span class="phase ${info.phase}">${PHASES[info.phase].n}</span>
-      <div class="hbtns">${b1}<button class="btn ghost" data-act="h-log" data-date="${t}">📝 Como estou</button></div>
-    </div>
-    <div class="tip">${PHASES[info.phase].tip}</div>`;
-  }
+  const chips = today ? healthChips(today) : [];
+  html += `<div class="card cycle-hero"><div style="font-size:44px;line-height:1.2">🩺</div><h3>Como você está hoje?</h3>
+    ${chips.length || (today && today.note) ? `<p>${chips.map(esc).join(' · ')}${today.note ? `${chips.length ? '<br>' : ''}📝 ${esc(today.note)}` : ''}</p>` : '<p>Nada registrado hoje ainda.</p>'}
+    <div class="hbtns"><button class="btn primary" data-act="h-log" data-date="${t}">📝 ${today ? 'Editar hoje' : 'Registrar hoje'}</button></div></div>`;
 
-  // pílula de hoje
-  const pt = pillsOf(H.days[t]);
-  const yest = pillsOf(H.days[addDays(t, -1)]);
-  let streak = 0; for(let d = pt.includes('hora') || pt.includes('ontem') ? t : addDays(t, -1); ; d = addDays(d, -1)){
-    const p = pillsOf(H.days[d]); if(p.includes('hora') || p.includes('ontem')) streak++; else break; }
-  html += `<div class="section-title">💊 Pílula de hoje${streak > 1 ? ` <small>${streak} dias seguidos</small>` : ''}</div>
-  <div class="card"><div class="cats" style="margin:0">${Object.entries(PILLS).map(([k, l]) =>
-    `<label><input type="checkbox" data-pill="${k}" ${pt.includes(k) ? 'checked' : ''}><span>${k === 'hora' ? '✅' : k === 'ontem' ? '⏰' : '❌'} ${l}</span></label>`).join('')}</div>
-    ${!yest.length && !pt.includes('ontem') && Object.keys(H.days).some(d => pillsOf(H.days[d]).length) ? '<p class="hint" style="margin:10px 2px 0">Ontem não tem pílula registrada. Se tomou atrasada hoje, marque “Tomei a pílula de ontem”.</p>' : ''}
-  </div>`;
+  // exercício na semana
+  let ex = 0; for(let i = 0; i < 7; i++) if(((H.days[addDays(t, -i)] || {}).extra || []).includes('exercicio')) ex++;
+  html += `<div class="tip">🏃 ${ex ? `${ex} dia${ex > 1 ? 's' : ''} de exercício nos últimos 7 dias${ex >= 3 ? '. Mandou bem! 💪' : '.'}` : 'Nenhum exercício registrado nos últimos 7 dias.'}</div>`;
 
-  // calendário
-  const y = ui.cy, mo = ui.cm, marks = healthMarks(info);
-  const cells = ['D','S','T','Q','Q','S','S'].map(w => `<div class="cal-wd">${w}</div>`).join('') + monthCells(y, mo, marks, t);
+  // calendário: um pontinho nos dias com registro
+  const y = ui.cy, mo = ui.cm;
+  const cells = ['D','S','T','Q','Q','S','S'].map(w => `<div class="cal-wd">${w}</div>`).join('') + monthCells(y, mo, {}, t);
   html += `<div class="section-title">Calendário</div>
-  <div class="card hcal ${ui.hEdit ? 'editing' : ''}">
+  <div class="card hcal">
     <div class="cal-head"><h2>${MONTHS[mo]} ${y}</h2>
       <div class="cal-nav"><button data-act="h-month" data-d="-1" aria-label="Mês anterior">‹</button><button data-act="h-month" data-d="0">Hoje</button><button data-act="h-month" data-d="1" aria-label="Próximo mês">›</button></div></div>
-    ${ui.hEdit ? `<p class="hint" style="margin:0 2px 8px">${EDIT_HINT[ui.hEdit]}</p>` : ''}
     <div class="cal-grid">${cells}</div>
-    ${LEGEND}
-    <div class="hbtns" style="margin-top:12px">${ui.hEdit
-      ? `<button class="btn primary" data-act="h-edit" data-mode="${ui.hEdit}">Pronto</button>`
-      : `<button class="btn ghost" data-act="h-edit" data-mode="per">✏️ Menstruação</button><button class="btn ghost" data-act="h-full">🗓️ Calendário completo</button>`}</div>
+    <p class="hint" style="margin:10px 2px 0">Toque num dia para registrar ou ver como você estava.</p>
   </div>`;
 
-  // resumo e histórico
-  if(info.last){
-    const since = addDays(t, -90), cnt = {};
-    Object.entries(H.days).forEach(([d, e]) => { if(d >= since) (e.sym||[]).forEach(k => cnt[k] = (cnt[k]||0) + 1); });
-    const top = Object.keys(cnt).filter(k => SYMPTOMS[k]).sort((a,b) => cnt[b] - cnt[a]).slice(0,3);
-    html += `<div class="section-title">Resumo</div>
+  // resumo dos últimos 30 dias
+  const since = addDays(t, -30), cnt = {sym:{}, mood:{}};
+  let exM = 0, days = 0;
+  Object.entries(H.days).forEach(([d, e]) => { if(d < since || d > t) return; days++;
+    (e.sym || []).forEach(k => cnt.sym[k] = (cnt.sym[k] || 0) + 1); (e.mood || []).forEach(k => cnt.mood[k] = (cnt.mood[k] || 0) + 1);
+    if((e.extra || []).includes('exercicio')) exM++; });
+  const top = (o, dict) => Object.keys(o).filter(k => dict[k]).sort((a, b) => o[b] - o[a]).slice(0, 3).map(k => `${dict[k]} (${o[k]})`).join(', ');
+  if(days){
+    html += `<div class="section-title">Últimos 30 dias</div>
     <div class="card">
-      <div class="stats3"><div><b>${info.cycleLen}</b><small>dias de ciclo</small></div><div><b>${info.periodLen}</b><small>dias de menstruação</small></div><div><b>${info.ps.length}</b><small>menstruações registradas</small></div></div>
-      ${info.lens.length < 2 ? '<p class="hint" style="margin:10px 2px 0">As médias ficam mais certinhas depois de 2 ou 3 ciclos registrados.</p>' : ''}
-      ${(n => n ? `<p style="margin:12px 2px 0;font-size:14px"><b style="color:var(--period)">♥</b> ${n} ${n > 1 ? 'relações' : 'relação'} neste ciclo</p>` : '')(Object.entries(H.days).filter(([d, e]) => e.sex && d >= info.last.start).length)}
-      ${top.length ? `<p style="margin:12px 2px 0;font-size:14px"><b>Mais registrados (90 dias):</b> ${top.map(k => `${SYMPTOMS[k]} (${cnt[k]})`).join(', ')}</p>` : ''}
-    </div>
-    <div class="section-title">Histórico</div>
-    <div class="card"><div class="list">${info.ps.map((p, i) => ({p, i})).slice(-8).reverse().map(({p, i}) => {
-      const nx = info.ps[i+1], len = dayDiff(p.start, p.end) + 1, py = p.start.slice(0,4);
-      return `<div class="item" data-act="h-go" data-date="${p.start}" style="cursor:pointer">
-        <span class="cat-emoji" style="background:var(--period-soft)">🩸</span>
-        <div class="item-body"><div class="item-title"><span class="t">${fmtShort(p.start)}${+py !== new Date().getFullYear() ? ' ' + py : ''}</span></div>
-          <div class="item-sub">Menstruação de ${len} dia${len > 1 ? 's' : ''} · ${nx ? `ciclo de ${dayDiff(p.start, nx.start)} dias` : 'ciclo atual'}</div></div>
+      <div class="stats3"><div><b>${days}</b><small>dias registrados</small></div><div><b>${exM}</b><small>dias de exercício</small></div><div><b>${Object.values(cnt.sym).reduce((a, b) => a + b, 0)}</b><small>sintomas anotados</small></div></div>
+      ${top(cnt.mood, MOODS) ? `<p style="margin:12px 2px 0;font-size:14px"><b>Humor:</b> ${top(cnt.mood, MOODS)}</p>` : ''}
+      ${top(cnt.sym, SYMPTOMS) ? `<p style="margin:8px 2px 0;font-size:14px"><b>Sintomas:</b> ${top(cnt.sym, SYMPTOMS)}</p>` : ''}
+    </div>`;
+  }
+
+  // histórico
+  const logged = Object.keys(H.days).filter(d => d <= t && hasLog(H.days[d])).sort().reverse().slice(0, 10);
+  if(logged.length){
+    html += `<div class="section-title">Histórico</div>
+    <div class="card"><div class="list">${logged.map(d => { const e = H.days[d], c = healthChips(e);
+      return `<div class="item" data-act="h-log" data-date="${d}" style="cursor:pointer">
+        <div class="item-body"><div class="item-title"><span class="t">${cap(fmtLong(d))}</span></div>
+          <div class="item-sub">${esc(c.join(' · ') || e.note || '')}</div></div>
         <span class="chev">›</span></div>`; }).join('')}</div></div>`;
   }
-  html += `<button class="menu-btn" data-act="h-settings" style="margin-top:16px">⚙️<div>Ajustes da saúde<small>Ciclo de ${H.cycleLen} dias · menstruação de ${H.periodLen} dias</small></div></button>
-    <p class="hint" style="text-align:center;margin:14px 8px 0">As previsões são estimativas feitas a partir dos seus registros e não servem como método anticoncepcional.</p>`;
   return html;
 }
 
@@ -1375,14 +1347,9 @@ function hLogForm(ds){
     `<label><input type="checkbox" name="${name}" value="${k}" ${(arr||[]).includes(k)?'checked':''}><span>${l}</span></label>`).join('');
   return `<form id="hLog" data-date="${ds}" autocomplete="off">
     <h2>${cap(fmtLong(ds))}</h2>
-    <div class="field" style="margin-bottom:6px">Menstruação</div>
-    <div class="seg period-seg">${FLOWS.map((l, i) => `<label><input type="radio" name="flow" value="${i}" ${(e.flow||0)===i?'checked':''}><span>${l}</span></label>`).join('')}</div>
-    <div class="field" style="margin-bottom:6px">♥ Relação</div>
-    <div class="seg period-seg">${SEX.map((l, i) => `<label><input type="radio" name="sex" value="${i}" ${(e.sex||0)===i?'checked':''}><span>${l}</span></label>`).join('')}</div>
-    <div class="field" style="margin-bottom:0">Sintomas</div><div class="cats">${multi('sym', SYMPTOMS, e.sym)}</div>
     <div class="field" style="margin-bottom:0">Humor</div><div class="cats">${multi('mood', MOODS, e.mood)}</div>
-    <div class="field" style="margin-bottom:0">💊 Pílula anticoncepcional</div><div class="cats">${multi('pill', PILLS, pillsOf(e))}</div>
-    <div class="field" style="margin-bottom:0">Outros</div><div class="cats">${multi('extra', EXTRAS, (e.extra||[]).filter(k => k !== 'pilula' && k !== 'agua'))}</div>
+    <div class="field" style="margin-bottom:0">Sintomas</div><div class="cats">${multi('sym', SYMPTOMS, e.sym)}</div>
+    <div class="field" style="margin-bottom:0">Outros</div><div class="cats">${multi('extra', EXTRAS, e.extra)}</div>
 
     <label class="field">Anotação<textarea name="note" rows="2" maxlength="300" placeholder="Opcional">${esc(e.note||'')}</textarea></label>
     <div class="actions"><button type="button" class="btn ghost" data-act="close-sheet">Cancelar</button><button type="submit" class="btn primary">Salvar</button></div>
@@ -1452,19 +1419,8 @@ document.addEventListener('click', e => {
     case 'h-log': openSheet(hLogForm(el.dataset.date)); break;
     case 'h-day': {
       const ds = el.dataset.date, t = todayStr();
-      if(ds > t){
-        const mk = healthMarks(healthData())[ds];
-        toast(mk === 'pred' ? 'Menstruação prevista 🩸' : mk === 'ovu' ? 'Ovulação prevista 🌸' : mk === 'fert' ? 'Período fértil previsto 🌸' : 'Esse dia ainda não chegou 🙂');
-        break;
-      }
-      if(ui.hEdit === 'per'){ const cur = (state.health.days[ds] || {}).flow > 0; setFlow(ds, cur ? 0 : 2); save(); render(); }
-      else if(ui.hEdit === 'sex'){
-        const H = state.health, e2 = {...(H.days[ds] || {})};
-        if(e2.sex) delete e2.sex; else e2.sex = 1;
-        if(e2.flow || hasLog(e2)) H.days[ds] = e2; else delete H.days[ds];
-        save(); render();
-      }
-      else openSheet(hLogForm(ds));
+      if(ds > t){ toast('Esse dia ainda não chegou 🙂'); break; }
+      openSheet(hLogForm(ds));
       break; }
   }
 });
@@ -1500,10 +1456,10 @@ document.addEventListener('submit', e => {
   if(f.id === 'hLog'){
     e.preventDefault();
     const ds = f.dataset.date, vals = n => [...f.querySelectorAll(`input[name=${n}]:checked`)].map(x => x.value);
-    const entry = {flow: +f.elements.flow.value || 0, sex: +f.elements.sex.value || 0, sym: vals('sym'), mood: vals('mood'), pill: vals('pill'), extra: vals('extra').filter(k => k !== 'agua'), note: f.elements.note.value.trim()};
+    const entry = {sym: vals('sym'), mood: vals('mood'), extra: vals('extra'), note: f.elements.note.value.trim()};
     Object.keys(entry).forEach(k => { if(!entry[k] || (Array.isArray(entry[k]) && !entry[k].length)) delete entry[k]; });
     if(Object.keys(entry).length) state.health.days[ds] = entry; else delete state.health.days[ds];
-    save(); closeSheet(); render(); toast('Registrado 💗');
+    save(); closeSheet(); render(); toast('Registrado ✅');
   }
   if(f.id === 'hSet'){
     e.preventDefault();
